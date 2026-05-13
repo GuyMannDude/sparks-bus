@@ -1,0 +1,54 @@
+{
+  // Sparks Bus — robot.install manifest
+  //
+  // Non-interactive install recipe. Pair with ./robot-install.sh.
+
+  "watcher": {
+    "db_path": "~/.sparks/bus.sqlite",
+    "poll_interval_seconds": 30,
+    "stale_seconds": 3600
+  },
+
+  "mnemo": {
+    // Set enabled=true and url to put Sparks Bus into FULL mode. If
+    // url is unreachable at watcher startup the daemon automatically
+    // falls back to STANDALONE mode (Discord-only payloads).
+    "enabled": false,
+    "url": "http://localhost:50001",
+    "agent_id": "bus",
+    "timeout_seconds": 30
+  },
+
+  "discord": {
+    "enabled": true,
+    // Discord bot token. The installer reads the env var named here
+    // and writes the token to ~/.sparks/discord-token with chmod 600.
+    "token_env": "SPARKS_BUS_DISCORD_TOKEN",
+    "dispatch_channel": "dispatch",
+    "alerts_channel": "alerts"
+  },
+
+  // Channel-name → channel-id map (Discord snowflakes). Installer
+  // writes this to discord-channels.json alongside config.json.
+  "channels": {
+    // "dispatch": 123456789012345678,
+    // "alerts":   123456789012345678
+  },
+
+  "agents": {
+    // Per-agent wake method. Method choices: claude | http | discord | queue.
+    // Empty by default — installer leaves this for the operator to fill
+    // before first message is sent.
+  },
+
+  "systemd": {
+    "enabled": true,
+    "service_name": "sparks-bus-watcher"
+  },
+
+  // Smoke test: insert one no-op message via sqlite3, watch the
+  // watcher pick it up. Skips when systemd.enabled=false.
+  "smoke_test": {
+    "enabled": true
+  }
+}

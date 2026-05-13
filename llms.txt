@@ -1,0 +1,32 @@
+# Sparks Bus
+
+> Multi-agent message bus with delivery confirmation. Discord is the doorbell, Mnemo is the mailbox, the tracking ID is the receipt. Every message produces a visible lifecycle in one Discord channel — 📬 delivered, ✅ picked up, 🔄 loop closed, ⚠️ failed, ⚠️ stale.
+
+Sparks Bus is a poll-based daemon (default 30s) that drives messages through a six-state lifecycle and posts emoji-coded ACKs to a Discord dispatch channel. Messages live in SQLite. In **FULL mode** payloads live in Mnemo Cortex (recallable by tracking ID); in **STANDALONE mode** the Discord notification body carries the payload — same lifecycle, no Mnemo required. Mode detection is automatic at watcher startup.
+
+The on-ramp is intentionally low: start standalone, drop in Mnemo later without changing any agent code. Pluggable wake methods per recipient (`claude`, `http`, `discord`, `queue`). Failed deliveries get a single one-shot alert — no retry storms. A2A-compatible: tracking IDs map directly to A2A `task.id`.
+
+For new deployments wanting sub-second push-based delivery rather than poll, see **[Disco-Bus](https://github.com/GuyMannDude/disco-bus)** — the next-generation successor.
+
+## Docs
+
+- [README](https://github.com/GuyMannDude/sparks-bus/blob/main/README.md): Project overview, architecture diagram, step-by-step setup.
+- [SETUP-PROMPT.md](https://github.com/GuyMannDude/sparks-bus/blob/main/SETUP-PROMPT.md): A self-contained prompt to paste into your AI agent (Claude Code, Codex, etc.) that bootstraps a Sparks Bus deployment from zero.
+- [A2A.md](https://github.com/GuyMannDude/sparks-bus/blob/main/A2A.md): How Sparks Bus's tracking IDs and message lifecycle map to the A2A protocol.
+
+## Agent Manifests
+
+- [robot.info](https://github.com/GuyMannDude/sparks-bus/blob/main/robot.info): Structured product manifest (JSON). Identity, capabilities, daemon + schema surface, install pointer, compatibility (wake methods, memory backends, A2A), and 10 common-question/answer pairs covering Disco-Bus comparison, the two modes, agent wake methods, stale messages, and tracking-ID conventions.
+- [robot.install](https://github.com/GuyMannDude/sparks-bus/blob/main/robot.install): Non-interactive install manifest. Pair with `./robot-install.sh` for a JSON-stdout install flow with `deps / venv / pip / config / schema / discord / systemd / smoke_test` per-step status.
+
+## Code + schema
+
+- [sparks-bus-watcher.py](https://github.com/GuyMannDude/sparks-bus/blob/main/sparks-bus-watcher.py): The daemon. Polls bus.sqlite, marks rows through lifecycle states, posts Discord ACKs, wakes recipients.
+- [schema.sql](https://github.com/GuyMannDude/sparks-bus/blob/main/schema.sql): SQLite schema. Idempotent — safe to re-run on watcher start.
+- [config.example.json](https://github.com/GuyMannDude/sparks-bus/blob/main/config.example.json): Reference config with all knobs documented inline.
+- [systemd/sparks-bus-watcher.service](https://github.com/GuyMannDude/sparks-bus/blob/main/systemd/sparks-bus-watcher.service): Unit file for persistent install.
+
+## Related
+
+- [Disco-Bus](https://github.com/GuyMannDude/disco-bus): Next-generation push-based agent mesh. Sub-second delivery via per-agent HTTP listeners, no polling. Use Disco-Bus for new deployments.
+- [Mnemo Cortex](https://github.com/GuyMannDude/mnemo-cortex): Memory backend for FULL mode. Payloads stored by tracking ID, recallable across sessions.

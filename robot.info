@@ -1,0 +1,133 @@
+{
+  // robot.info v0.1 — Sparks Bus
+  //
+  // Structured product manifest for AI agents. Spec:
+  // mnemo-cortex/ROBOT-INFO-SPEC.md.
+  //
+  // Single JSON object, UTF-8. JavaScript-style // line comments are
+  // stripped before parsing.
+
+  "robot_info_version": "0.1",
+
+  "name": "Sparks Bus",
+  "tagline": "Multi-agent message bus with delivery confirmation. Discord is the doorbell, Mnemo is the mailbox, the tracking ID is the receipt.",
+  "summary": "Sparks Bus is a daemon-based message bus that gives multi-agent setups a visible delivery lifecycle. Messages are stored in a local SQLite database; the watcher poll-loop (default 30s) marks each row through six states (CREATED → SAVED → DELIVERED → PICKED UP → REPLIED → CLOSED) and posts emoji-coded ACKs to a Discord dispatch channel. Two install modes: FULL (Mnemo Cortex carries the payload, recallable by tracking ID) and STANDALONE (Discord notification body carries the payload, no Mnemo needed). Detection is automatic at watcher startup. A2A-compatible.",
+  "version": "0.5.0",
+  "license": "MIT",
+  "homepage": "https://projectsparks.ai/sparks-bus",
+  "source": "https://github.com/GuyMannDude/sparks-bus",
+  "contact": "guy@projectsparks.ai",
+  "maintainer": "Project Sparks",
+
+  "capabilities": [
+    "Delivery confirmation — every message's lifecycle is visible in one Discord channel: 📬 DELIVERED, ✅ PICKED UP, 🔄 LOOP CLOSED, ⚠️ FAILED, ⚠️ STALE.",
+    "SQLite persistence — messages live in bus.sqlite (configurable path). WAL mode; concurrent reads don't block writes.",
+    "Two install modes — FULL with Mnemo Cortex for recallable payloads; STANDALONE without (Discord notification body carries the payload). Detection is automatic.",
+    "Tracking IDs as receipts — every message gets `bus-{id}-{iso}` or `bus-reply-{id}-{iso}`. Tracking IDs are A2A task.id-compatible.",
+    "Reply-aware threading — `reply_to` foreign key on messages; the watcher closes the loop when a reply lands and posts 🔄 LOOP CLOSED referencing the original.",
+    "Stale detection — DELIVERED messages un-ACKd for `stale_seconds` (default 3600) get a one-shot ⚠️ STALE alert.",
+    "Pluggable wake methods per agent — claude (spawn claude --print), http (POST to Agent Zero API), discord (post to a channel), queue (pull-mode; watcher never marks read).",
+    "No retry storms — failed deliveries get a single ⚠️ DELIVERY FAILED alert, then quiet down. The row is flagged so it's not retried.",
+    "Standalone-first onboarding — works without Mnemo on day one; you can drop Mnemo in later without changing any agent code."
+  ],
+
+  "exposes": {
+    "watcher_daemon": {
+      "entry": "sparks-bus-watcher.py",
+      "loop": "polls bus.sqlite every poll_interval_seconds (default 30)",
+      "purpose": "Marks message rows through the lifecycle states, posts Discord ACKs, wakes recipient agents per their configured method."
+    },
+    "database_schema": {
+      "table": "messages",
+      "fields_summary": "id, from_agent, to_agent, subject, body, reply_to, read, created_at, read_at, tracking_id, mnemo_saved_at, notified_at, pickup_notified_at, stale_notified_at, delivery_failed_at",
+      "indexes": ["idx_messages_to(to_agent, read)", "idx_messages_reply(reply_to)"]
+    },
+    "cli": [
+      {"command": "python3 sparks-bus-watcher.py", "purpose": "Start the watcher daemon in the foreground (use systemd unit for persistent install)."},
+      {"command": "sqlite3 ~/.sparks/bus.sqlite < schema.sql", "purpose": "Initialize the bus database (idempotent — safe to re-run)."}
+    ]
+  },
+
+  "install": {
+    "robot_install": "./robot.install",
+    "robot_install_sh": "./robot-install.sh",
+    "manual_docs": "https://github.com/GuyMannDude/sparks-bus#step-by-step-setup",
+    "setup_prompt_for_agents": "https://github.com/GuyMannDude/sparks-bus/blob/main/SETUP-PROMPT.md",
+    "platforms": ["linux", "macos"],
+    "runtime": "python>=3.10",
+    "dependencies": ["requests>=2.28"]
+  },
+
+  "compatibility": {
+    "agent_wake_methods": [
+      "claude — spawn claude --print on incoming",
+      "http — POST to an Agent Zero / generic HTTP API",
+      "discord — post to a Discord channel (recipient agent watches the channel)",
+      "queue — pull-mode (recipient reads its inbox on its own schedule)"
+    ],
+    "memory_backends": ["Mnemo Cortex (FULL mode)", "none (STANDALONE mode — payload in Discord)"],
+    "a2a": "Tracking IDs are A2A task.id-compatible. See A2A.md."
+  },
+
+  "privacy": {
+    "telemetry": "none",
+    "data_location": "Local SQLite at ~/.sparks/bus.sqlite (configurable). Optionally Mnemo Cortex (FULL mode) at your configured URL — also local by default.",
+    "auth": "Discord bot token in a file (default ~/.sparks/discord-token, chmod 600 recommended). No auth on the watcher itself — it runs as a user daemon, not network-exposed.",
+    "outbound_calls": [
+      "Discord API — posts ACKs to dispatch + alerts channels. Constant: every message produces 1-3 Discord posts.",
+      "Mnemo Cortex (FULL mode only) — POSTs payload to /writeback, reads /health at startup."
+    ]
+  },
+
+  "related": [
+    {"name": "Disco-Bus", "url": "https://github.com/GuyMannDude/disco-bus", "purpose": "Next-generation push-based agent mesh. Disco-Bus replaces the poll model with HTTP listeners per agent for sub-second delivery. Use Disco-Bus for new deployments; Sparks Bus is the standalone original."},
+    {"name": "Mnemo Cortex", "url": "https://github.com/GuyMannDude/mnemo-cortex", "purpose": "Memory backend for FULL mode. Payloads stored by tracking_id, recallable across sessions."},
+    {"name": "robot.info spec", "url": "https://github.com/GuyMannDude/mnemo-cortex/blob/master/ROBOT-INFO-SPEC.md", "purpose": "Schema specification for this manifest format."}
+  ],
+
+  "common_questions": [
+    {
+      "q": "What is Sparks Bus?",
+      "a": "A poll-based message bus daemon for multi-agent setups. Every message produces a visible lifecycle in a Discord channel (📬 delivered, ✅ picked up, 🔄 loop closed). Messages live in SQLite; payloads optionally live in Mnemo Cortex (FULL mode) or in the Discord notification body itself (STANDALONE mode)."
+    },
+    {
+      "q": "How is it different from Disco-Bus?",
+      "a": "Disco-Bus is the next-generation push-based variant — instant delivery via per-agent HTTP listeners, no polling. Sparks Bus polls bus.sqlite every 30s. Disco-Bus is the recommendation for new multi-agent setups; Sparks Bus is the standalone original that still works fine for slower-cadence workflows."
+    },
+    {
+      "q": "Do I need Mnemo Cortex to use it?",
+      "a": "No. Sparks Bus auto-detects Mnemo at startup and picks a mode: FULL when Mnemo's /health responds, STANDALONE when it doesn't. STANDALONE puts the payload in the Discord notification body itself — you lose semantic recall but everything else works. You can drop Mnemo in later without changing any agent code."
+    },
+    {
+      "q": "How does delivery confirmation work?",
+      "a": "Every message gets a tracking ID. The watcher marks rows through SAVED → DELIVERED → NOTIFIED → PICKED UP → CLOSED states, posting emoji-coded ACKs to your Discord dispatch channel at each transition. Failed deliveries get a one-shot ⚠️ alert (no retry storms). The sender stops asking 'did you get that?'  — the answer is in one channel."
+    },
+    {
+      "q": "How does an agent receive a message?",
+      "a": "It depends on the agent's configured wake method: `claude` spawns `claude --print` on incoming, `http` POSTs to an Agent Zero / generic HTTP API, `discord` posts to a Discord channel the agent watches, `queue` is pull-mode (the agent reads its inbox on its own schedule)."
+    },
+    {
+      "q": "What's a 'stale' message?",
+      "a": "A message marked DELIVERED but not yet PICKED UP for longer than `stale_seconds` (default 3600 = 1 hour). The watcher posts a single ⚠️ STALE alert to the alerts channel so you know an agent isn't reading its inbox."
+    },
+    {
+      "q": "How do tracking IDs work?",
+      "a": "Format: `bus-{id}-{iso}` for original messages, `bus-reply-{id}-{iso}` for replies. They're stable receipts you can use to query the payload from Mnemo (FULL mode) or reference in Discord conversations. Compatible with A2A task.id — see A2A.md."
+    },
+    {
+      "q": "Can I run multiple watchers?",
+      "a": "Not against the same bus.sqlite — the watcher polls and marks rows, and two watchers would race. Run one watcher per bus database. If you need horizontal scale, that's the Disco-Bus design (dispatcher + per-agent listeners)."
+    },
+    {
+      "q": "How do I install it without prompts?",
+      "a": "Run ./robot-install.sh. It reads robot.install (a JSON manifest) and emits a single JSON object on stdout with structured per-step status (deps / config / schema / systemd / smoke_test). Exit 0 = success."
+    },
+    {
+      "q": "Does it phone home?",
+      "a": "No telemetry. Outbound calls are limited to Discord (for ACK posts) and Mnemo Cortex (FULL mode only). Both are configured by you and run on your machines."
+    }
+  ],
+
+  "generated_at": "2026-05-13T22:00:00Z",
+  "spec_url": "https://github.com/GuyMannDude/mnemo-cortex/blob/master/ROBOT-INFO-SPEC.md"
+}
