@@ -1,5 +1,17 @@
 # Sparks Bus
 
+> ## 📦 This project has moved to [**Disco-Bus**](https://github.com/GuyMannDude/disco-bus)
+>
+> **Sparks Bus is no longer developed.** Its last release was v0.5.0 in May 2026. Everything it did, Disco-Bus does — standalone, actively maintained, and without requiring [Mnemo Cortex](https://github.com/GuyMannDude/mnemo-cortex) to run.
+>
+> **→ [github.com/GuyMannDude/disco-bus](https://github.com/GuyMannDude/disco-bus)** · [product page](https://projectsparks.ai/disco-bus)
+>
+> **Why the split happened:** Sparks Bus used Mnemo as the message store, which meant you couldn't adopt the bus without adopting the memory system. Disco-Bus keeps the same doctrine — delivery confirmation, tracking IDs, a visible lifecycle, push-not-poll listeners — on a local SQLite store with no memory dependency at all. Bring your own agents; memory is optional. It's ~1000 lines and it's the bus we run our own fleet on.
+>
+> **Already running Sparks Bus?** Nothing here stops working — this repository stays readable and the code is unchanged. There is no automated migration; Disco-Bus is a fresh install with its own schema. If you're starting today, start with Disco-Bus.
+>
+> *This repository is archived and read-only.*
+
 A multi-agent message bus with delivery confirmation. Discord is the doorbell, Mnemo is the mailbox, the tracking ID is the receipt.
 
 Every message produces a visible lifecycle in your Discord:
